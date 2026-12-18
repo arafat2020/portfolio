@@ -1,0 +1,200 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import * as T from "three";
+import { build, colors } from "./world";
+import { Pause, Play, RotateCcw } from "lucide-react";
+const labels = [
+  "Backup streams",
+  "Threat radar",
+  "SSH fleet",
+  "Video timeline",
+  "Event routing",
+  "Live spreadsheet",
+  "Vinyl visualizer",
+  "Studio",
+];
+export default function Cinema({ id }: { id: number }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [active, setActive] = useState(false),
+    [paused, pause] = useState(false);
+  const reset = useRef(() => {});
+  const stop = useRef(false),
+    yaw = useRef(0);
+  useEffect(() => {
+    const el = canvas.current!;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    stop.current = reduced.matches;
+    pause(stop.current);
+    yaw.current = 0;
+    let renderer: T.WebGLRenderer;
+    try {
+      renderer = new T.WebGLRenderer({
+        canvas: el,
+        alpha: true,
+        antialias: true,
+      });
+    } catch {
+      return;
+    }
+    const scene = new T.Scene(),
+      camera = new T.PerspectiveCamera(34, 1, 0.1, 80);
+    const { root, ticks } = build(id);
+    scene.add(root, new T.HemisphereLight(0xeaeaff, 0x8467ed, 2.3));
+    const key = new T.DirectionalLight(0xffecff, 3);
+    key.position.set(4, 7, 3);
+    if (id === 7) {
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = T.PCFSoftShadowMap;
+      key.castShadow = true;
+      key.shadow.mapSize.set(1024, 1024);
+      key.shadow.normalBias = 0.012;
+      key.shadow.bias = -0.0003;
+      root.traverse((o) => {
+        if (o instanceof T.Mesh && o.material.isMeshStandardMaterial) {
+          o.castShadow = true;
+          o.receiveShadow = true;
+        }
+      });
+    }
+    scene.add(key);
+    const rim = new T.DirectionalLight(0x9966ff, 5);
+    rim.position.set(-4, 3, -4);
+    scene.add(rim);
+    const light = new T.PointLight(colors[id], 14);
+    light.position.set(-2, 1, 2);
+    scene.add(light);
+    const home = id === 7;
+    const resize = new ResizeObserver(() => {
+      const w = el.clientWidth,
+        h = el.clientHeight;
+      if (!w || !h) return;
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      dirty = true;
+    });
+    resize.observe(el);
+    let drag = false,
+      start = 0,
+      x = 0,
+      y = 0,
+      time = 0,
+      last = performance.now(),
+      frame = 0,
+      dirty = true;
+    el.onpointerdown = (e) => {
+      el.setPointerCapture(e.pointerId);
+      drag = true;
+      start = e.clientX;
+    };
+    el.onpointerup = el.onpointercancel = () => (drag = false);
+    el.onpointermove = (e) => {
+      if (drag) {
+        yaw.current += (e.clientX - start) * 0.013;
+        start = e.clientX;
+        dirty = true;
+      } else if (!stop.current) {
+        x = e.offsetX / el.clientWidth - 0.5;
+        y = e.offsetY / el.clientHeight - 0.5;
+      }
+    };
+    el.onpointerleave = () => {
+      x = y = 0;
+    };
+    reset.current = () => {
+      yaw.current = x = y = 0;
+      dirty = true;
+    };
+
+    const lost = () => setActive(false);
+    el.addEventListener("webglcontextlost", lost);
+    function draw(now: number) {
+      frame = requestAnimationFrame(draw);
+      if (stop.current && !dirty) return;
+      dirty = false;
+      if (!stop.current) time += T.MathUtils.clamp((now - last) * 0.001, 0, 0.05);
+      last = now;
+      const intro = reduced.matches || stop.current ? 0 : Math.exp(-time * 2);
+      const distance =
+        (home
+          ? Math.max(7.4, 15 / camera.aspect)
+          : Math.max(10.9, 11.4 / camera.aspect)) *
+        (1 + intro * 0.27);
+      const a =
+        (home ? 0.43 : 0.28) +
+        yaw.current +
+        x * 0.47 +
+        Math.sin(time * 0.38) * 0.075 +
+        intro * 0.56;
+      const elevation =
+        (id === 1 ? 0.9 : id === 5 || id === 4 ? 0.57 : home ? 0.36 : 0.25) -
+        y * 0.3;
+      camera.position.setFromSphericalCoords(
+        distance,
+        Math.PI / 2 - elevation,
+        a,
+      );
+      camera.lookAt(0, home ? 0.08 : 0, 0);
+      ticks.forEach((f) => f(time));
+      renderer.render(scene, camera);
+    }
+    draw(last);
+    setActive(true);
+    return () => {
+      cancelAnimationFrame(frame);
+      resize.disconnect();
+
+      el.onpointermove =
+        el.onpointerdown =
+        el.onpointerup =
+        el.onpointercancel =
+        el.onpointerleave =
+          null;
+      root.traverse((o) => {
+        if (o instanceof T.Mesh) {
+          o.geometry.dispose();
+          o.material.map?.dispose();
+          o.material.dispose();
+        }
+      });
+      el.removeEventListener("webglcontextlost", lost);
+      key.shadow.dispose();
+      renderer.dispose();
+    };
+  }, [id]);
+  return (
+    <div
+      className="cinema"
+      style={{ "--accent": colors[id] } as React.CSSProperties}
+    >
+      <canvas
+        ref={canvas}
+        aria-label={labels[id]}
+        style={{
+          backgroundImage: active ? "none" : "url(/scene-" + id + ".png)",
+        }}
+      />
+      <div className="tools">
+        <small>{labels[id]}</small>
+        {active && (
+          <>
+            <span>Drag to rotate</span>
+            <button aria-label="Reset camera" onClick={() => reset.current()}>
+              <RotateCcw size={16} />
+            </button>
+            <button
+              aria-label={paused ? "Play" : "Pause"}
+              onClick={() => {
+                stop.current = !paused;
+                pause(!paused);
+              }}
+            >
+              {paused ? <Play size={16} /> : <Pause size={16} />}
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
