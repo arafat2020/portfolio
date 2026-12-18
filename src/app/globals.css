@@ -14,6 +14,12 @@
   font-family: Mono;
   src: url(/ibm-plex-mono-latin-400-normal.woff2);
 }
+html {
+  scrollbar-width: none;
+}
+html::-webkit-scrollbar {
+  display: none;
+}
 body {
   background: #080810;
   color: #f6f5ff;
