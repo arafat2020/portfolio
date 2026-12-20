@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import * as T from "three";
+import { titan, lights } from "./titan";
 import { build, colors } from "./world";
 import { Pause, Play, RotateCcw } from "lucide-react";
 const labels = [
@@ -12,8 +13,17 @@ const labels = [
   "Live spreadsheet",
   "Vinyl visualizer",
   "Studio",
+  "Atlas",
+  "Spectre",
+  "Nexus",
+  "Fortress",
+  "Ronin",
+  "Echo",
+  "Relay dish",
 ];
 export default function Cinema({ id }: { id: number }) {
+  const machine = id >= 8,
+    accent = machine ? lights[id - 8] : colors[id];
   const canvas = useRef<HTMLCanvasElement>(null);
   const [active, setActive] = useState(false),
     [paused, pause] = useState(false);
@@ -38,8 +48,11 @@ export default function Cinema({ id }: { id: number }) {
     }
     const scene = new T.Scene(),
       camera = new T.PerspectiveCamera(34, 1, 0.1, 80);
-    const { root, ticks } = build(id);
-    scene.add(root, new T.HemisphereLight(0xeaeaff, 0x8467ed, 2.3));
+    const { root, ticks } = machine ? titan(id - 8) : build(id);
+    scene.add(
+      root,
+      new T.HemisphereLight(0xeaeaff, machine ? 0x454c53 : 0x8467ed, 2.3),
+    );
     const key = new T.DirectionalLight(0xffecff, 3);
     key.position.set(4, 7, 3);
     if (id === 7) {
@@ -57,10 +70,10 @@ export default function Cinema({ id }: { id: number }) {
       });
     }
     scene.add(key);
-    const rim = new T.DirectionalLight(0x9966ff, 5);
+    const rim = new T.DirectionalLight(machine ? 0x99dcff : 0x9966ff, 5);
     rim.position.set(-4, 3, -4);
     scene.add(rim);
-    const light = new T.PointLight(colors[id], 14);
+    const light = new T.PointLight(accent, machine ? 3 : 14);
     light.position.set(-2, 1, 2);
     scene.add(light);
     const home = id === 7;
@@ -113,29 +126,40 @@ export default function Cinema({ id }: { id: number }) {
       frame = requestAnimationFrame(draw);
       if (stop.current && !dirty) return;
       dirty = false;
-      if (!stop.current) time += T.MathUtils.clamp((now - last) * 0.001, 0, 0.05);
+      if (!stop.current)
+        time += T.MathUtils.clamp((now - last) * 0.001, 0, 0.05);
       last = now;
       const intro = reduced.matches || stop.current ? 0 : Math.exp(-time * 2);
       const distance =
         (home
           ? Math.max(7.4, 15 / camera.aspect)
-          : Math.max(10.9, 11.4 / camera.aspect)) *
+          : machine
+            ? Math.max(10.4, 12 / camera.aspect)
+            : Math.max(10.9, 11.4 / camera.aspect)) *
         (1 + intro * 0.27);
       const a =
-        (home ? 0.43 : 0.28) +
+        (machine ? -0.26 : home ? 0.43 : 0.28) +
         yaw.current +
         x * 0.47 +
         Math.sin(time * 0.38) * 0.075 +
         intro * 0.56;
       const elevation =
-        (id === 1 ? 0.9 : id === 5 || id === 4 ? 0.57 : home ? 0.36 : 0.25) -
+        (machine
+          ? 0.08
+          : id === 1
+            ? 0.9
+            : id === 5 || id === 4
+              ? 0.57
+              : home
+                ? 0.36
+                : 0.25) -
         y * 0.3;
       camera.position.setFromSphericalCoords(
         distance,
         Math.PI / 2 - elevation,
         a,
       );
-      camera.lookAt(0, home ? 0.08 : 0, 0);
+      camera.lookAt(machine ? intro * 2 : 0, home ? 0.08 : 0, 0);
       ticks.forEach((f) => f(time));
       renderer.render(scene, camera);
     }
@@ -162,11 +186,11 @@ export default function Cinema({ id }: { id: number }) {
       key.shadow.dispose();
       renderer.dispose();
     };
-  }, [id]);
+  }, [id, machine, accent]);
   return (
     <div
       className="cinema"
-      style={{ "--accent": colors[id] } as React.CSSProperties}
+      style={{ "--accent": accent } as React.CSSProperties}
     >
       <canvas
         ref={canvas}
