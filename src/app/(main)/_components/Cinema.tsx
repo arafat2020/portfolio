@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import * as T from "three";
-import { titan, lights } from "./titan";
+import { forge } from "./forge";
+import { relay, lights } from "./titan";
 import { build, colors } from "./world";
 import { ZoomIn, ZoomOut, Pause, Play, RotateCcw } from "lucide-react";
 const labels = [
@@ -26,6 +27,7 @@ export default function Cinema({ id }: { id: number }) {
   const machine = id >= 8,
     accent = machine ? lights[id - 8] : colors[id];
   const mech = machine && id !== 14;
+  const [failed, fail] = useState(false);
   const [detail, setDetail] = useState(mech);
   const zoom = useRef(mech),
     invalidate = useRef(() => {});
@@ -49,20 +51,56 @@ export default function Cinema({ id }: { id: number }) {
         antialias: true,
       });
     } catch {
+      fail(true);
       return;
     }
     const scene = new T.Scene(),
       camera = new T.PerspectiveCamera(34, 1, 0.1, 80);
-    const atlas = mech
-      ? new T.TextureLoader().load("/fleet/metal.webp", () =>
-          invalidate.current(),
-        )
-      : undefined;
-    if (atlas) {
-      atlas.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-      atlas.colorSpace = T.SRGBColorSpace;
+    let closed = false;
+    const { root, ticks } = mech
+      ? { root: new T.Group(), ticks: [] as ((t: number) => void)[] }
+      : machine
+        ? relay()
+        : build(id);
+    let atlas: T.Texture | undefined;
+    function release(group: T.Object3D) {
+      group.traverse((o) => {
+        if (o instanceof T.Mesh) {
+          o.geometry.dispose();
+          if (o.material.map !== atlas) o.material.map?.dispose();
+          o.material.dispose();
+        }
+      });
     }
-    const { root, ticks } = machine ? titan(id - 8, atlas) : build(id);
+    if (mech) {
+      new T.TextureLoader()
+        .loadAsync("/fleet/metal.webp")
+        .then(async (texture) => {
+          if (closed) {
+            texture.dispose();
+            return;
+          }
+          atlas = texture;
+          atlas.anisotropy = Math.min(
+            8,
+            renderer.capabilities.getMaxAnisotropy(),
+          );
+          atlas.colorSpace = T.SRGBColorSpace;
+          atlas.flipY = false;
+          const asset = await forge(labels[id], id - 8, atlas);
+          if (closed) {
+            release(asset.scene);
+            return;
+          }
+          root.add(asset.scene);
+          ticks.push(asset.tick);
+          invalidate.current();
+          setActive(true);
+        })
+        .catch(() => {
+          if (!closed) fail(true);
+        });
+    }
     scene.add(
       root,
       new T.HemisphereLight(
@@ -79,8 +117,8 @@ export default function Cinema({ id }: { id: number }) {
       const pmrem = new T.PMREMGenerator(renderer);
       env = pmrem.fromScene(room, 0.04);
       scene.environment = env.texture;
-      scene.environmentIntensity = 0.53;
-      key.intensity = 3.2;
+      scene.environmentIntensity = 0.37;
+      key.intensity = 2.6;
       key.color.set(0xcfe5ff);
       room.dispose();
       pmrem.dispose();
@@ -178,12 +216,21 @@ export default function Cinema({ id }: { id: number }) {
           ? Math.max(7.4, 15 / camera.aspect)
           : machine
             ? zoom.current
-              ? Math.max(5.09, 5.46 / camera.aspect)
-              : Math.max(9.2, 10 / camera.aspect)
+              ? Math.max(
+                  id === 13 || id === 9 ? 6.28 : 5.68,
+                  5.96 / camera.aspect,
+                )
+              : Math.max(10.35, 10 / camera.aspect)
             : Math.max(10.9, 11.4 / camera.aspect)) *
         (1 + intro * 0.27);
       const a =
-        (mech ? -0.42 : machine ? -0.46 : home ? 0.43 : 0.28) +
+        (mech
+          ? [-0.49, 0.41, -0.36, 0.38, -0.34, 0.38][id - 8]
+          : machine
+            ? -0.46
+            : home
+              ? 0.43
+              : 0.28) +
         yaw.current +
         x * 0.47 +
         Math.sin(time * 0.38) * 0.075 +
@@ -193,7 +240,9 @@ export default function Cinema({ id }: { id: number }) {
           ? id === 14
             ? 0.08
             : zoom.current
-              ? -0.24
+              ? id === 11
+                ? -0.108
+                : -0.187
               : 0.01
           : id === 1
             ? 0.9
@@ -208,18 +257,19 @@ export default function Cinema({ id }: { id: number }) {
         Math.PI / 2 - elevation,
         a,
       );
-      if (zoom.current) camera.position.y += 0.92;
+      if (zoom.current) camera.position.y += 0.94;
       camera.lookAt(
         machine ? intro * 0.48 : 0,
-        zoom.current ? 0.92 : home ? 0.08 : 0,
+        zoom.current ? 0.94 : home ? 0.08 : 0,
         0,
       );
       ticks.forEach((f) => f(time));
       renderer.render(scene, camera);
     }
     draw(last);
-    setActive(true);
+    if (!mech) setActive(true);
     return () => {
+      closed = true;
       cancelAnimationFrame(frame);
       resize.disconnect();
 
@@ -229,13 +279,7 @@ export default function Cinema({ id }: { id: number }) {
         el.onpointercancel =
         el.onpointerleave =
           null;
-      root.traverse((o) => {
-        if (o instanceof T.Mesh) {
-          o.geometry.dispose();
-          if (o.material.map !== atlas) o.material.map?.dispose();
-          o.material.dispose();
-        }
-      });
+      release(root);
       el.removeEventListener("webglcontextlost", lost);
       atlas?.dispose();
       env?.dispose();
@@ -257,6 +301,11 @@ export default function Cinema({ id }: { id: number }) {
       />
       <div className="tools">
         <small>{labels[id]}</small>
+        {mech && !active && (
+          <span role="status">
+            {failed ? "Still preview" : "Loading model…"}
+          </span>
+        )}
         {active && (
           <>
             <span>Drag to rotate</span>
