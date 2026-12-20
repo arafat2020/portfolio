@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import * as T from "three";
 import { titan, lights } from "./titan";
 import { build, colors } from "./world";
-import { Pause, Play, RotateCcw } from "lucide-react";
+import { ZoomIn, ZoomOut, Pause, Play, RotateCcw } from "lucide-react";
 const labels = [
   "Backup streams",
   "Threat radar",
@@ -24,6 +25,9 @@ const labels = [
 export default function Cinema({ id }: { id: number }) {
   const machine = id >= 8,
     accent = machine ? lights[id - 8] : colors[id];
+  const [detail, setDetail] = useState(false);
+  const zoom = useRef(false),
+    invalidate = useRef(() => {});
   const canvas = useRef<HTMLCanvasElement>(null);
   const [active, setActive] = useState(false),
     [paused, pause] = useState(false);
@@ -51,11 +55,27 @@ export default function Cinema({ id }: { id: number }) {
     const { root, ticks } = machine ? titan(id - 8) : build(id);
     scene.add(
       root,
-      new T.HemisphereLight(0xeaeaff, machine ? 0x454c53 : 0x8467ed, 2.3),
+      new T.HemisphereLight(
+        0xeaeaff,
+        machine ? 0x454c53 : 0x8467ed,
+        machine && id !== 14 ? 1 : 2.3,
+      ),
     );
     const key = new T.DirectionalLight(0xffecff, 3);
     key.position.set(4, 7, 3);
-    if (id === 7) {
+    let env: T.WebGLRenderTarget | undefined;
+    if (machine && id !== 14) {
+      const room = new RoomEnvironment();
+      const pmrem = new T.PMREMGenerator(renderer);
+      env = pmrem.fromScene(room, 0.04);
+      scene.environment = env.texture;
+      scene.environmentIntensity = 0.31;
+      key.intensity = 2.1;
+      room.dispose();
+      pmrem.dispose();
+      key.position.set(4, 6, 2);
+    }
+    if (id === 7 || (machine && id !== 14)) {
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = T.PCFSoftShadowMap;
       key.castShadow = true;
@@ -73,7 +93,7 @@ export default function Cinema({ id }: { id: number }) {
     const rim = new T.DirectionalLight(machine ? 0x99dcff : 0x9966ff, 5);
     rim.position.set(-4, 3, -4);
     scene.add(rim);
-    const light = new T.PointLight(accent, machine ? 3 : 14);
+    const light = new T.PointLight(accent, machine ? 0.6 : 14);
     light.position.set(-2, 1, 2);
     scene.add(light);
     const home = id === 7;
@@ -115,7 +135,12 @@ export default function Cinema({ id }: { id: number }) {
     el.onpointerleave = () => {
       x = y = 0;
     };
+    invalidate.current = () => {
+      dirty = true;
+    };
     reset.current = () => {
+      zoom.current = false;
+      setDetail(false);
       yaw.current = x = y = 0;
       dirty = true;
     };
@@ -134,18 +159,22 @@ export default function Cinema({ id }: { id: number }) {
         (home
           ? Math.max(7.4, 15 / camera.aspect)
           : machine
-            ? Math.max(10.4, 12 / camera.aspect)
+            ? zoom.current
+              ? Math.max(4.75, 5.7 / camera.aspect)
+              : Math.max(9.2, 10 / camera.aspect)
             : Math.max(10.9, 11.4 / camera.aspect)) *
         (1 + intro * 0.27);
       const a =
-        (machine ? -0.26 : home ? 0.43 : 0.28) +
+        (machine ? -0.46 : home ? 0.43 : 0.28) +
         yaw.current +
         x * 0.47 +
         Math.sin(time * 0.38) * 0.075 +
         intro * 0.56;
       const elevation =
         (machine
-          ? 0.08
+          ? id === 14
+            ? 0.08
+            : -0.14
           : id === 1
             ? 0.9
             : id === 5 || id === 4
@@ -159,7 +188,12 @@ export default function Cinema({ id }: { id: number }) {
         Math.PI / 2 - elevation,
         a,
       );
-      camera.lookAt(machine ? intro * 2 : 0, home ? 0.08 : 0, 0);
+      if (zoom.current) camera.position.y += 1.07;
+      camera.lookAt(
+        machine ? intro * 2 : 0,
+        zoom.current ? 1.07 : home ? 0.08 : 0,
+        0,
+      );
       ticks.forEach((f) => f(time));
       renderer.render(scene, camera);
     }
@@ -183,6 +217,7 @@ export default function Cinema({ id }: { id: number }) {
         }
       });
       el.removeEventListener("webglcontextlost", lost);
+      env?.dispose();
       key.shadow.dispose();
       renderer.dispose();
     };
@@ -204,6 +239,18 @@ export default function Cinema({ id }: { id: number }) {
         {active && (
           <>
             <span>Drag to rotate</span>
+            {machine && id !== 14 && (
+              <button
+                aria-label={detail ? "Full body" : "Inspect armor"}
+                onClick={() => {
+                  zoom.current = !detail;
+                  setDetail(!detail);
+                  invalidate.current();
+                }}
+              >
+                {detail ? <ZoomOut size={16} /> : <ZoomIn size={16} />}
+              </button>
+            )}
             <button aria-label="Reset camera" onClick={() => reset.current()}>
               <RotateCcw size={16} />
             </button>

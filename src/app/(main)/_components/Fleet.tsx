@@ -62,6 +62,7 @@ const units = [
 ] as const;
 export function Fleet() {
   const [index, set] = useState(0);
+  const [inspect, setInspect] = useState(false);
 
   useEffect(() => {
     const read = () => {
@@ -107,7 +108,18 @@ export function Fleet() {
   }, [index]);
   const [name, job, tools, copy, work] = units[index];
   return (
-    <main className="fleet">
+    <main className={inspect ? "fleet inspecting" : "fleet"}>
+      {!inspect && (
+        <div
+          className="hangarShot"
+          role="img"
+          aria-label={name + " in the maintenance hangar"}
+          key={name}
+          style={{
+            backgroundImage: "url(/fleet/" + name.toLowerCase() + ".webp)",
+          }}
+        />
+      )}
       <div className="split">
         <section aria-live="polite">
           <small>Expertise fleet　 /　 Bay 0{index + 1}</small>
@@ -131,7 +143,13 @@ export function Fleet() {
           </div>
         </section>
         <aside>
-          <Cinema key={index} id={8 + index} />
+          {inspect && <Cinema key={index} id={8 + index} />}
+          <button
+            className="changeView secondary"
+            onClick={() => setInspect(!inspect)}
+          >
+            {inspect ? "Return to hangar" : "Inspect in 3D"} <ArrowRight />
+          </button>
         </aside>
       </div>
       <div className="bays">

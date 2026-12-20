@@ -603,3 +603,99 @@ form {
     animation: none !important;
   }
 }
+.fleet {
+  isolation: isolate;
+}
+.hangarShot {
+  position: absolute;
+  inset: calc(-1 * var(--head)) calc(50% - 50vw) 0;
+  z-index: -1;
+  background-size: max(68vw, calc(100svh - 40px)) auto;
+  background-position: right top;
+  background-repeat: no-repeat;
+  mask-image: linear-gradient(90deg, transparent 20%, #000 58%);
+  animation: baylight 0.48s ease-out;
+}
+.hangarShot:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(#050f17ed, transparent 19%, transparent 56%, #071017 90%),
+    linear-gradient(90deg, #071017 17%, #071017cc 34%, transparent 59%);
+}
+@keyframes baylight {
+  from {
+    opacity: 0.4;
+  }
+}
+.fleet aside {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: end;
+  height: min(58svh, 44vw);
+}
+.fleet .cinema {
+  width: 100%;
+  height: min(49svh, 37vw);
+  margin-bottom: 48px;
+}
+.changeView {
+  background: #071017de;
+  border-color: #ffffff6b;
+  padding: 12px 19px;
+  position: relative;
+  z-index: 1;
+}
+.fleet .split {
+  padding-block: 20px;
+}
+.fleet .bays button {
+  background: #071017d9;
+}
+.fleet .bays button[aria-pressed="true"] {
+  background: #301e15;
+}
+.inspecting aside {
+  height: auto;
+}
+@media (max-width: 900px) {
+  .fleet aside {
+    order: -1;
+    height: clamp(300px, 89vw, 510px);
+  }
+  .fleet .cinema {
+    height: min(72vw, 390px);
+  }
+  .hangarShot {
+    inset: 0 calc(50% - 50vw) auto;
+    height: clamp(350px, 99vw, 550px);
+    background-size: cover;
+    background-position: center 18%;
+    mask-image: linear-gradient(transparent, black 9%, black 75%, transparent);
+  }
+  .hangarShot:after {
+    background: linear-gradient(transparent 62%, #071017 100%);
+  }
+  .fleet .split {
+    gap: 16px;
+  }
+  .fleet h1 {
+    margin: 12px 0;
+  }
+  .fleet p {
+    margin: 12px 0;
+  }
+  .fleet .actions {
+    margin-top: 16px;
+  }
+  .inspecting aside {
+    height: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hangarShot {
+    animation: none;
+  }
+}
