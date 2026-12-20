@@ -25,8 +25,9 @@ const labels = [
 export default function Cinema({ id }: { id: number }) {
   const machine = id >= 8,
     accent = machine ? lights[id - 8] : colors[id];
-  const [detail, setDetail] = useState(false);
-  const zoom = useRef(false),
+  const mech = machine && id !== 14;
+  const [detail, setDetail] = useState(mech);
+  const zoom = useRef(mech),
     invalidate = useRef(() => {});
   const canvas = useRef<HTMLCanvasElement>(null);
   const [active, setActive] = useState(false),
@@ -52,7 +53,16 @@ export default function Cinema({ id }: { id: number }) {
     }
     const scene = new T.Scene(),
       camera = new T.PerspectiveCamera(34, 1, 0.1, 80);
-    const { root, ticks } = machine ? titan(id - 8) : build(id);
+    const atlas = mech
+      ? new T.TextureLoader().load("/fleet/metal.webp", () =>
+          invalidate.current(),
+        )
+      : undefined;
+    if (atlas) {
+      atlas.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      atlas.colorSpace = T.SRGBColorSpace;
+    }
+    const { root, ticks } = machine ? titan(id - 8, atlas) : build(id);
     scene.add(
       root,
       new T.HemisphereLight(
@@ -69,11 +79,12 @@ export default function Cinema({ id }: { id: number }) {
       const pmrem = new T.PMREMGenerator(renderer);
       env = pmrem.fromScene(room, 0.04);
       scene.environment = env.texture;
-      scene.environmentIntensity = 0.31;
-      key.intensity = 2.1;
+      scene.environmentIntensity = 0.53;
+      key.intensity = 3.2;
+      key.color.set(0xcfe5ff);
       room.dispose();
       pmrem.dispose();
-      key.position.set(4, 6, 2);
+      key.position.set(-4, 5, 4);
     }
     if (id === 7 || (machine && id !== 14)) {
       renderer.shadowMap.enabled = true;
@@ -92,6 +103,13 @@ export default function Cinema({ id }: { id: number }) {
     scene.add(key);
     const rim = new T.DirectionalLight(machine ? 0x99dcff : 0x9966ff, 5);
     rim.position.set(-4, 3, -4);
+    if (mech) {
+      rim.position.set(3, 4, -3);
+      rim.intensity = 9;
+      const warm = new T.DirectionalLight(0xffaf68, 2.1);
+      warm.position.set(-4, -1, -3);
+      scene.add(warm);
+    }
     scene.add(rim);
     const light = new T.PointLight(accent, machine ? 0.6 : 14);
     light.position.set(-2, 1, 2);
@@ -124,7 +142,7 @@ export default function Cinema({ id }: { id: number }) {
     el.onpointerup = el.onpointercancel = () => (drag = false);
     el.onpointermove = (e) => {
       if (drag) {
-        yaw.current += (e.clientX - start) * 0.013;
+        yaw.current += (e.clientX - start) * 0.009;
         start = e.clientX;
         dirty = true;
       } else if (!stop.current) {
@@ -139,8 +157,8 @@ export default function Cinema({ id }: { id: number }) {
       dirty = true;
     };
     reset.current = () => {
-      zoom.current = false;
-      setDetail(false);
+      zoom.current = mech;
+      setDetail(mech);
       yaw.current = x = y = 0;
       dirty = true;
     };
@@ -160,12 +178,12 @@ export default function Cinema({ id }: { id: number }) {
           ? Math.max(7.4, 15 / camera.aspect)
           : machine
             ? zoom.current
-              ? Math.max(4.75, 5.7 / camera.aspect)
+              ? Math.max(5.09, 5.46 / camera.aspect)
               : Math.max(9.2, 10 / camera.aspect)
             : Math.max(10.9, 11.4 / camera.aspect)) *
         (1 + intro * 0.27);
       const a =
-        (machine ? -0.46 : home ? 0.43 : 0.28) +
+        (mech ? -0.42 : machine ? -0.46 : home ? 0.43 : 0.28) +
         yaw.current +
         x * 0.47 +
         Math.sin(time * 0.38) * 0.075 +
@@ -174,7 +192,9 @@ export default function Cinema({ id }: { id: number }) {
         (machine
           ? id === 14
             ? 0.08
-            : -0.14
+            : zoom.current
+              ? -0.24
+              : 0.01
           : id === 1
             ? 0.9
             : id === 5 || id === 4
@@ -188,10 +208,10 @@ export default function Cinema({ id }: { id: number }) {
         Math.PI / 2 - elevation,
         a,
       );
-      if (zoom.current) camera.position.y += 1.07;
+      if (zoom.current) camera.position.y += 0.92;
       camera.lookAt(
-        machine ? intro * 2 : 0,
-        zoom.current ? 1.07 : home ? 0.08 : 0,
+        machine ? intro * 0.48 : 0,
+        zoom.current ? 0.92 : home ? 0.08 : 0,
         0,
       );
       ticks.forEach((f) => f(time));
@@ -212,16 +232,17 @@ export default function Cinema({ id }: { id: number }) {
       root.traverse((o) => {
         if (o instanceof T.Mesh) {
           o.geometry.dispose();
-          o.material.map?.dispose();
+          if (o.material.map !== atlas) o.material.map?.dispose();
           o.material.dispose();
         }
       });
       el.removeEventListener("webglcontextlost", lost);
+      atlas?.dispose();
       env?.dispose();
       key.shadow.dispose();
       renderer.dispose();
     };
-  }, [id, machine, accent]);
+  }, [id, machine, accent, mech]);
   return (
     <div
       className="cinema"

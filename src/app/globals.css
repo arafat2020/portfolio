@@ -699,3 +699,48 @@ form {
     animation: none;
   }
 }
+.inspecting .cinema {
+  isolation: isolate;
+  height: min(57svh, 41vw);
+  margin-bottom: 46px;
+}
+.inspecting .cinema:before,
+.inspecting .cinema:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.inspecting .cinema:before {
+  background: url(/fleet/dock.webp) center/cover;
+  z-index: -1;
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    black 10%,
+    black 90%,
+    transparent
+  );
+}
+.inspecting .cinema:after {
+  background:
+    linear-gradient(#08131da1, transparent 13%, transparent 74%, #071017cb),
+    radial-gradient(ellipse at bottom, #83afd528, transparent 60%);
+}
+.inspecting .cinema canvas {
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    black 6%,
+    black 94%,
+    transparent
+  );
+}
+.inspecting .tools {
+  top: calc(100% + 4px);
+}
+@media (max-width: 900px) {
+  .inspecting .cinema {
+    height: min(85vw, 450px);
+  }
+}
