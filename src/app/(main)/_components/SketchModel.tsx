@@ -51,7 +51,6 @@ export default function SketchModel({
     const error = () => {
       if (alive) set("failed");
     };
-    const timer = setTimeout(error, 60000);
     api()
       .then((Client) => {
         if (!alive || !frame.current) return;
@@ -73,7 +72,6 @@ export default function SketchModel({
             set("Loading scene");
             viewer.addEventListener("viewerready", () => {
               if (!alive) return;
-              clearTimeout(timer);
               set("ready");
               viewer.setCameraEasing?.("easeInOutCubic");
             });
@@ -85,7 +83,6 @@ export default function SketchModel({
       .catch(error);
     return () => {
       alive = false;
-      clearTimeout(timer);
     };
   }, [model, attempt]);
   return (

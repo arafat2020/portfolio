@@ -11,6 +11,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import BayLoader from "./BayLoader";
+import models from "./catalog.json";
 import SketchModel from "./SketchModel";
 import { projects } from "./projects";
 export const Cinema = dynamic(() => import("./Cinema"), {
@@ -190,6 +191,21 @@ export function Fleet() {
               index={index}
               local={() => setRemote(false)}
             />
+          )}
+          {live && (
+            <small className="directions">
+              <a
+                title={models[index].title}
+                href={models[index].url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {index === 3 ? "Final Draft – Mecha" : models[index].title} ↗
+              </a>{" "}
+              · <a href={models[index].profile}>{models[index].author}</a> ·{" "}
+              <a href={models[index].license}>CC BY 4.0</a>
+              {index === 3 && " · Finish adjusted"}
+            </small>
           )}
           {live && (
             <small className="directions">

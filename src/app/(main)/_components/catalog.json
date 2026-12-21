@@ -1,27 +1,33 @@
 [
   {
-    "uid": "6eba9b1addb7411a85b0c86e41a39a2e",
-    "title": "mech M-6k",
+    "uid": "8fe08c70a9e1479e8d35d47e68b15afc",
+    "title": "Yellow Heavy Robot 8K",
+    "author": "Martark",
+    "profile": "https://sketchfab.com/adyatttt",
+    "url": "https://sketchfab.com/3d-models/yellow-heavy-robot-8k-downloadable-8fe08c70a9e1479e8d35d47e68b15afc",
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "file": "yellow-heavy-robot",
+    "yaw": 0
+  },
+  {
+    "uid": "2694c68765aa4f67ab81a259ff39d654",
+    "title": "mech TL-22",
     "author": "Comrade1280",
     "profile": "https://sketchfab.com/comrade1280",
-    "url": "https://sketchfab.com/3d-models/mech-m-6k-6eba9b1addb7411a85b0c86e41a39a2e",
-    "license": "https://creativecommons.org/licenses/by/4.0/"
+    "url": "https://sketchfab.com/3d-models/mech-tl-22-2694c68765aa4f67ab81a259ff39d654",
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "file": "tl-22",
+    "yaw": -35
   },
   {
-    "uid": "c090642fcc334639a6a03ab8f6b0e446",
-    "title": "Robot A04",
-    "author": "Lukas Hahn 3D",
-    "profile": "https://sketchfab.com/specter",
-    "url": "https://sketchfab.com/3d-models/robot-a04-c090642fcc334639a6a03ab8f6b0e446",
-    "license": "https://creativecommons.org/licenses/by/4.0/"
-  },
-  {
-    "uid": "01c685b2e98a486981aeb60a89149265",
-    "title": "X-12 Mech",
-    "author": "DroneMaster",
-    "profile": "https://sketchfab.com/dronemaster",
-    "url": "https://sketchfab.com/3d-models/x-12-mech-01c685b2e98a486981aeb60a89149265",
-    "license": "https://creativecommons.org/licenses/by/4.0/"
+    "uid": "49c464a639d34c97b20032a5018c6a04",
+    "title": "military Mech",
+    "author": "Doaa Sheha",
+    "profile": "https://sketchfab.com/doo7",
+    "url": "https://sketchfab.com/3d-models/military-mech-49c464a639d34c97b20032a5018c6a04",
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "file": "military-mech",
+    "yaw": 12
   },
   {
     "uid": "ebf4fe0f834046a4bb1a049c5dedc736",
@@ -29,22 +35,28 @@
     "author": "maksim.shalata",
     "profile": "https://sketchfab.com/maksim.shalata",
     "url": "https://sketchfab.com/3d-models/final-draft-mecha-coursework-xyz-school-ebf4fe0f834046a4bb1a049c5dedc736",
-    "license": "https://creativecommons.org/licenses/by/4.0/"
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "file": "final-draft",
+    "yaw": 10
   },
   {
-    "uid": "26ccafaddb2745ceb56ae5cfc65bfed5",
-    "title": "Cyber Samurai",
-    "author": "KhoaMinh",
-    "profile": "https://sketchfab.com/duongminhkhoa231",
-    "url": "https://sketchfab.com/3d-models/cyber-samurai-26ccafaddb2745ceb56ae5cfc65bfed5",
-    "license": "https://creativecommons.org/licenses/by/4.0/"
+    "uid": "04a7c374461d4de4918ca25f46a7efcf",
+    "title": "The titan mech 01",
+    "author": "Nooxy",
+    "profile": "https://sketchfab.com/Nooxy",
+    "url": "https://sketchfab.com/3d-models/the-titan-mech-01-04a7c374461d4de4918ca25f46a7efcf",
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "file": "titan-01",
+    "yaw": 0
   },
   {
-    "uid": "becc5efade0048f2bcd6f9daf934ccd7",
-    "title": "Modural Robot Mecha Chimera Dyan high-poly mesh",
-    "author": "ChamberSu",
-    "profile": "https://sketchfab.com/chambersu1996",
-    "url": "https://sketchfab.com/3d-models/modural-robot-mecha-chimera-dyan-high-poly-mesh-becc5efade0048f2bcd6f9daf934ccd7",
-    "license": "https://creativecommons.org/licenses/by/4.0/"
+    "uid": "936d052d807349d0aed54b177de8eea0",
+    "title": "Mech Suit",
+    "author": "nataliedesign",
+    "profile": "https://sketchfab.com/nataliedesign",
+    "url": "https://sketchfab.com/3d-models/mech-suit-936d052d807349d0aed54b177de8eea0",
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "file": "mech-suit",
+    "yaw": 0
   }
 ]

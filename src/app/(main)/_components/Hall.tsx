@@ -2,7 +2,8 @@
 import { useRef, useEffect, useState } from "react";
 import * as T from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { forge } from "./forge";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import catalog from "./catalog.json";
 import BayLoader from "./BayLoader";
 
 const pitch = 8,
@@ -15,10 +16,51 @@ type Props = {
   onBay: (i: number) => void;
   fallback: () => void;
 };
+async function loadBay(i: number, progress: (event: ProgressEvent) => void) {
+  const { file, yaw } = catalog[i];
+  const { scene: model } = await new GLTFLoader().loadAsync(
+    `/models/${file}.glb`,
+    progress,
+  );
+  // The draft uses flat diffuse paint. Give the hull a brushed metal finish
+  // while preserving the artist's wire, lens and lamp colors.
+  if (file === "final-draft") {
+    const finished = new Set<T.MeshStandardMaterial>();
+    model.traverse((part) => {
+      if (!(part instanceof T.Mesh)) return;
+      const mat = part.material;
+      if (
+        !(mat instanceof T.MeshStandardMaterial) ||
+        finished.has(mat) ||
+        /lamp|wire|light/.test(mat.name)
+      )
+        return;
+      finished.add(mat);
+      mat.metalness = 0.72;
+      mat.roughness = 0.36;
+      mat.color.multiplyScalar(0.48);
+    });
+  }
+  model.rotation.y += T.MathUtils.degToRad(yaw);
+  const bounds = new T.Box3().setFromObject(model, true);
+  const size = bounds.getSize(new T.Vector3());
+  const center = bounds.getCenter(new T.Vector3());
+  const scale = Math.min(5.05 / size.y, 5.45 / size.x, 4.8 / size.z);
+  const scene = new T.Group();
+  scene.scale.setScalar(scale);
+  model.position.sub(
+    new T.Vector3(center.x, bounds.min.y + 2.57 / scale, center.z),
+  );
+  scene.add(model);
+  return scene;
+}
 function dispose(root: T.Object3D) {
   root.traverse((o) => {
     if (o instanceof T.Mesh) {
       o.geometry.dispose();
+      for (const value of Object.values(o.material)) {
+        if (value instanceof T.Texture) value.dispose();
+      }
       o.material.dispose();
       if (o instanceof T.InstancedMesh) o.dispose();
     }
@@ -195,6 +237,7 @@ export default function Hall(props: Props) {
   const latest = useRef(props);
   latest.current = props;
   const canvas = useRef<HTMLCanvasElement>(null);
+  const [progress, report] = useState<Record<number, number>>({});
   const [ready, setReady] = useState<number[]>([]);
   useEffect(() => {
     const el = canvas.current!,
@@ -230,26 +273,28 @@ export default function Hall(props: Props) {
     }
     const textures: T.Texture[] = [];
     dock(scene, names, textures);
-    const atlas = new T.TextureLoader().load("/fleet/metal.webp");
-    atlas.flipY = false;
-    atlas.colorSpace = T.SRGBColorSpace;
-    atlas.anisotropy = 4;
-    textures.push(atlas);
-    const models = new Map<number, Awaited<ReturnType<typeof forge>>>(),
+    const models = new Map<number, T.Group>(),
       pending = new Set<number>();
     let dead = false;
     function load(i: number) {
       if (!names[i] || pending.has(i) || models.has(i)) return;
       pending.add(i);
-      forge(names[i], i, atlas, () => {})
+      loadBay(i, (event) => {
+        if (dead || !event.total) return;
+        const percent = Math.min(
+          100,
+          Math.floor((event.loaded * 100) / event.total),
+        );
+        report((old) => (old[i] === percent ? old : { ...old, [i]: percent }));
+      })
         .then((m) => {
           if (dead) {
-            dispose(m.scene);
+            dispose(m);
             return;
           }
           models.set(i, m);
-          scene.add(m.scene);
-          m.scene.position.x = i * pitch;
+          scene.add(m);
+          m.position.x = i * pitch;
           setReady((old) => [...old, i]);
         })
         .catch(() => {
@@ -414,9 +459,8 @@ export default function Hall(props: Props) {
         }
       }
       models.forEach((m, i) => {
-        m.scene.visible = Math.abs(pos.x - i * pitch) < (walk ? 25 : 13);
-        m.scene.rotation.y = walk ? 0 : turn;
-        if (!reduced) m.tick(now * 0.001);
+        m.visible = Math.abs(pos.x - i * pitch) < (walk ? 25 : 13);
+        m.rotation.y = walk ? 0 : turn;
       });
       renderer.render(scene, cam);
     });
@@ -454,7 +498,15 @@ export default function Hall(props: Props) {
         </div>
       )}
       {!ready.includes(props.index) && (
-        <BayLoader name={props.names[props.index]} stage="Preparing bay" />
+        <BayLoader
+          name={props.names[props.index]}
+          stage={
+            progress[props.index] === 100 ? "Preparing scene" : "Loading model"
+          }
+          progress={
+            progress[props.index] === 100 ? undefined : progress[props.index]
+          }
+        />
       )}
     </div>
   );
