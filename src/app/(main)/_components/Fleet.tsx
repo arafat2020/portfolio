@@ -66,10 +66,14 @@ const units = [
     [3, 6],
   ],
 ] as const;
+const Hall = dynamic(() => import("./Hall"), { ssr: false });
 export function Fleet() {
   const [index, set] = useState(0);
   const [remote, setRemote] = useState(false);
-  const [inspect, setInspect] = useState(false);
+  const [inspect, setInspect] = useState(true);
+  const [walk, walking] = useState(false),
+    [close, zoom] = useState(false);
+  const live = inspect && !remote;
 
   useEffect(() => {
     const read = () => {
@@ -82,7 +86,8 @@ export function Fleet() {
     let lock = 0;
     const wheel = (e: WheelEvent) => {
       if (
-        (e.target instanceof Element && !!e.target.closest(".cinema")) ||
+        (e.target instanceof Element &&
+          !!e.target.closest(".cinema,.walking")) ||
         innerWidth < 901 ||
         innerHeight < 700 ||
         Math.abs(e.deltaY) < 14 ||
@@ -96,8 +101,15 @@ export function Fleet() {
       set((i) => Math.max(0, Math.min(5, i + Math.sign(e.deltaY))));
     };
     const key = (e: KeyboardEvent) => {
-      if (e.key === "ArrowRight" || e.key === "ArrowLeft")
+      if (e.key === "Escape") {
+        walking(false);
+        zoom(false);
+        setRemote(false);
+      }
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        walking(false);
         set((i) => (i + (e.key === "ArrowRight" ? 1 : 5)) % 6);
+      }
     };
     window.addEventListener("keydown", key);
     window.addEventListener("wheel", wheel, { passive: false });
@@ -116,7 +128,28 @@ export function Fleet() {
   }, [index]);
   const [name, job, tools, copy, work] = units[index];
   return (
-    <main className={inspect ? "fleet inspecting" : "fleet"}>
+    <main
+      className={
+        live
+          ? "fleet live" + (walk ? " walking" : "")
+          : inspect
+            ? "fleet inspecting"
+            : "fleet"
+      }
+    >
+      {live && (
+        <Hall
+          names={units.map((u) => u[0])}
+          index={index}
+          onBay={set}
+          walk={walk}
+          close={close}
+          fallback={() => {
+            walking(false);
+            setInspect(false);
+          }}
+        />
+      )}
       {!inspect && (
         <div
           className="hangarShot"
@@ -151,33 +184,76 @@ export function Fleet() {
           </div>
         </section>
         <aside>
-          {inspect && (
-            <>
-              <div className="viewChoice">
-                <button aria-pressed={!remote} onClick={() => setRemote(false)}>
-                  Local 3D
-                </button>
-                <button aria-pressed={remote} onClick={() => setRemote(true)}>
-                  Sketchfab ↗
-                </button>
-              </div>
-              {remote ? (
-                <SketchModel
-                  key={index}
-                  index={index}
-                  local={() => setRemote(false)}
-                />
-              ) : (
-                <Cinema key={index} id={8 + index} />
-              )}
-            </>
+          {inspect && remote && (
+            <SketchModel
+              key={index}
+              index={index}
+              local={() => setRemote(false)}
+            />
           )}
-          <button
-            className="changeView secondary"
-            onClick={() => setInspect(!inspect)}
-          >
-            {inspect ? "Return to hangar" : "Inspect in 3D"} <ArrowRight />
-          </button>
+          {live && (
+            <small className="directions">
+              {walk
+                ? "WASD move · Drag to look · Scroll to walk · Esc exit"
+                : close
+                  ? "Drag to rotate · Scroll to zoom · Double click to reset"
+                  : "Drag to rotate · ← → Change bay"}
+            </small>
+          )}
+          <div className="viewChoice">
+            <button
+              aria-pressed={live && !walk && !close}
+              onClick={() => {
+                setInspect(true);
+                setRemote(false);
+                walking(false);
+                zoom(false);
+              }}
+            >
+              Hangar
+            </button>
+            <button
+              aria-pressed={live && close}
+              onClick={() => {
+                setInspect(true);
+                setRemote(false);
+                walking(false);
+                zoom(true);
+              }}
+            >
+              Inspect
+            </button>
+            <button
+              aria-pressed={live && walk}
+              onClick={() => {
+                setInspect(true);
+                setRemote(false);
+                walking(!walk);
+                zoom(false);
+              }}
+            >
+              {walk ? "Exit walk" : "Walk"}
+            </button>
+            <button
+              aria-pressed={!inspect}
+              onClick={() => {
+                walking(false);
+                setInspect(false);
+              }}
+            >
+              Portrait
+            </button>
+            <button
+              aria-pressed={inspect && remote}
+              onClick={() => {
+                walking(false);
+                setInspect(true);
+                setRemote(true);
+              }}
+            >
+              Sketchfab ↗
+            </button>
+          </div>
         </aside>
       </div>
       <div className="bays">
@@ -186,6 +262,7 @@ export function Fleet() {
             key={label}
             aria-pressed={n === index}
             onClick={() => {
+              walking(false);
               set(n);
             }}
           >

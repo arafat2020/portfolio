@@ -3,14 +3,14 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { lights } from "./titan";
 const paint = [
-  "#7189a1",
+  "#285079",
   "#ced4d8",
   "#52878b",
   "#95937b",
   "#525c6b",
   "#9078a5",
 ];
-const trim = ["#b95123", "#8dabb9", "#448180", "#da9629", "#b83120", "#675085"];
+const trim = ["#c87c31", "#8dabb9", "#448180", "#da9629", "#b83120", "#675085"];
 let loader: GLTFLoader;
 function decoder() {
   if (!loader) {
@@ -23,9 +23,9 @@ function decoder() {
 function material(slot: string, n: number, map: T.Texture) {
   const col: Record<string, string> = {
     Hull: paint[n],
-    Secondary: "#8594a3",
+    Secondary: "#606f7b",
     Insignia: trim[n],
-    Engine: "#545f66",
+    Engine: "#363f47",
     Chrome: "#ccd6dd",
     Vent: "#536068",
     Bronze: "#9d8268",
@@ -95,7 +95,61 @@ export async function forge(
     }
   });
   const c = lights[n];
-  for (const x of [-0.096, 0.096]) glow(scene, x, 1.78, 0.617, 0.222, c);
+  const recessed = [2, 3, 4].includes(n);
+  const eyeY = recessed ? 1.731 : 1.78,
+    eyeZ = recessed ? 0.74 : 0.617;
+  for (const x of [-0.096, 0.096]) glow(scene, x, eyeY, eyeZ, 0.17, c);
+  // Wraparound cockpit glazing inset between two steel brows.
+  if ([0, 2, 3].includes(n)) {
+    const visor = new T.Group();
+    visor.position.set(0, eyeY, eyeZ);
+    for (const [y, height, depth, mat] of [
+      [
+        0,
+        0.084,
+        0,
+        new T.MeshStandardMaterial({
+          color: 0x08121a,
+          metalness: 0.8,
+          roughness: 0.18,
+        }),
+      ],
+      [
+        0.055,
+        0.034,
+        0.004,
+        new T.MeshStandardMaterial({
+          color: paint[n],
+          metalness: 0.64,
+          roughness: 0.34,
+        }),
+      ],
+      [
+        -0.05,
+        0.022,
+        0.002,
+        new T.MeshStandardMaterial({ color: 0x52616a, metalness: 0.72 }),
+      ],
+      [0, 0.017, 0.008, new T.MeshBasicMaterial({ color: c })],
+    ] as const) {
+      const band = new T.Mesh(
+        new T.CylinderGeometry(
+          0.32 + depth,
+          0.32 + depth,
+          height,
+          32,
+          1,
+          true,
+          -0.77,
+          1.54,
+        ),
+        mat,
+      );
+      band.position.set(0, y, -0.291);
+      visor.add(band);
+    }
+    scene.add(visor);
+  }
   const h = [0.928, 0.665, 0.776, 0, 0, 1.04][n];
   if (h)
     glow(

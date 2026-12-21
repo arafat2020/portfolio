@@ -879,3 +879,88 @@ form {
     transform: scale(0.77);
   }
 }
+.hall {
+  position: absolute;
+  inset: calc(-1 * var(--head)) calc(50% - 50vw) 0;
+  z-index: -1;
+}
+.hall canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+.hall:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, #040e17fa, #040e17bd 32%, transparent 59%),
+    linear-gradient(#071017ba, transparent 22%, transparent 65%, #071017f5 94%);
+}
+.live .split {
+  pointer-events: none;
+}
+.live .split :is(button, a) {
+  pointer-events: auto;
+}
+.walking section {
+  visibility: hidden;
+}
+.walking .hall:after {
+  background: linear-gradient(transparent 68%, #071017ef);
+}
+.directions {
+  background: #071017bb;
+  padding: 9px;
+  text-align: center;
+  font-size: 10px;
+}
+.fleet .viewChoice {
+  flex-wrap: wrap;
+  margin: 0;
+}
+@media (max-width: 900px) {
+  .hall {
+    inset: 0 calc(50% - 50vw) auto;
+    height: clamp(350px, 99vw, 550px);
+  }
+  .hall:after {
+    background: linear-gradient(transparent 55%, #071017 97%);
+  }
+  .fleet .viewChoice button {
+    font-size: 9px;
+    padding: 8px 6px;
+  }
+  .walking section {
+    display: none;
+  }
+}
+.walkPad {
+  position: absolute;
+  z-index: 2;
+  left: 5%;
+  bottom: 25%;
+  display: flex;
+  gap: 5px;
+}
+.walkPad button {
+  touch-action: none;
+  user-select: none;
+  background: #071017df;
+  border: 1px solid #81919c;
+  width: 42px;
+  height: 42px;
+}
+.walkPad button:active {
+  color: var(--orange);
+}
+@media (max-width: 900px) {
+  .walkPad {
+    bottom: 33%;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
