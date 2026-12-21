@@ -62,9 +62,6 @@ export default function Cinema({ id }: { id: number }) {
       camera = new T.PerspectiveCamera(34, 1, 0.1, 80);
     let closed = false,
       ready = !mech;
-    const timeout = window.setTimeout(() => {
-      if (!closed && !ready) fail(true);
-    }, 45000);
     const { root, ticks } = mech
       ? { root: new T.Group(), ticks: [] as ((t: number) => void)[] }
       : machine
@@ -276,7 +273,6 @@ export default function Cinema({ id }: { id: number }) {
       renderer.render(scene, camera);
       if (!revealed) {
         revealed = true;
-        clearTimeout(timeout);
         setActive(true);
       }
     }
@@ -288,7 +284,6 @@ export default function Cinema({ id }: { id: number }) {
       resize.disconnect();
 
       controls.dispose();
-      clearTimeout(timeout);
       release(root);
       el.removeEventListener("webglcontextlost", lost);
       el.removeEventListener("webglcontextrestored", restored);

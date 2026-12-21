@@ -381,6 +381,8 @@ def build(source):
     print(name,source,sum(len(m.vertices) for m in bpy.data.meshes),'verts',flush=True)
 def bake_contact():
     from mathutils.bvhtree import BVHTree
+import utils.transport
+import utils.session
     coords=[]; polygons=[]
     for ob in scene.objects:
         off=len(coords)
