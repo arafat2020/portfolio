@@ -10,10 +10,16 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
+import BayLoader from "./BayLoader";
+import SketchModel from "./SketchModel";
 import { projects } from "./projects";
 export const Cinema = dynamic(() => import("./Cinema"), {
   ssr: false,
-  loading: () => <div className="cinema" />,
+  loading: () => (
+    <div className="cinema">
+      <BayLoader name="Titan Protocol" stage="Starting renderer" />
+    </div>
+  ),
 });
 const HangarFX = dynamic(() => import("./HangarFX"), { ssr: false });
 const units = [
@@ -62,6 +68,7 @@ const units = [
 ] as const;
 export function Fleet() {
   const [index, set] = useState(0);
+  const [remote, setRemote] = useState(false);
   const [inspect, setInspect] = useState(false);
 
   useEffect(() => {
@@ -75,6 +82,7 @@ export function Fleet() {
     let lock = 0;
     const wheel = (e: WheelEvent) => {
       if (
+        (e.target instanceof Element && !!e.target.closest(".cinema")) ||
         innerWidth < 901 ||
         innerHeight < 700 ||
         Math.abs(e.deltaY) < 14 ||
@@ -143,7 +151,27 @@ export function Fleet() {
           </div>
         </section>
         <aside>
-          {inspect && <Cinema key={index} id={8 + index} />}
+          {inspect && (
+            <>
+              <div className="viewChoice">
+                <button aria-pressed={!remote} onClick={() => setRemote(false)}>
+                  Local 3D
+                </button>
+                <button aria-pressed={remote} onClick={() => setRemote(true)}>
+                  Sketchfab ↗
+                </button>
+              </div>
+              {remote ? (
+                <SketchModel
+                  key={index}
+                  index={index}
+                  local={() => setRemote(false)}
+                />
+              ) : (
+                <Cinema key={index} id={8 + index} />
+              )}
+            </>
+          )}
           <button
             className="changeView secondary"
             onClick={() => setInspect(!inspect)}

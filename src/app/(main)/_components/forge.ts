@@ -76,9 +76,15 @@ function glow(
   lens.position.set(x, y, z);
   root.add(lens);
 }
-export async function forge(name: string, n: number, atlas: T.Texture) {
+export async function forge(
+  name: string,
+  n: number,
+  atlas: T.Texture,
+  progress: (event: ProgressEvent) => void,
+) {
   const { scene } = await decoder().loadAsync(
     "/models/" + name.toLowerCase() + ".glb",
+    progress,
   );
   scene.traverse((o) => {
     if (o instanceof T.Mesh) {

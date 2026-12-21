@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import * as T from "three";
+import BayLoader from "./BayLoader";
+import { orbit } from "./orbit";
 import { forge } from "./forge";
 import { relay, lights } from "./titan";
 import { build, colors } from "./world";
@@ -29,20 +31,22 @@ export default function Cinema({ id }: { id: number }) {
   const mech = machine && id !== 14;
   const [failed, fail] = useState(false);
   const [detail, setDetail] = useState(mech);
-  const zoom = useRef(mech),
+  const [load, report] = useState<{ stage: string; progress?: number }>({
+    stage: "Preparing materials",
+  });
+  const preset = useRef((close: boolean) => {}),
     invalidate = useRef(() => {});
   const canvas = useRef<HTMLCanvasElement>(null);
   const [active, setActive] = useState(false),
     [paused, pause] = useState(false);
   const reset = useRef(() => {});
-  const stop = useRef(false),
-    yaw = useRef(0);
+  const stop = useRef(false);
   useEffect(() => {
     const el = canvas.current!;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     stop.current = reduced.matches;
     pause(stop.current);
-    yaw.current = 0;
+
     let renderer: T.WebGLRenderer;
     try {
       renderer = new T.WebGLRenderer({
@@ -56,7 +60,11 @@ export default function Cinema({ id }: { id: number }) {
     }
     const scene = new T.Scene(),
       camera = new T.PerspectiveCamera(34, 1, 0.1, 80);
-    let closed = false;
+    let closed = false,
+      ready = !mech;
+    const timeout = window.setTimeout(() => {
+      if (!closed && !ready) fail(true);
+    }, 45000);
     const { root, ticks } = mech
       ? { root: new T.Group(), ticks: [] as ((t: number) => void)[] }
       : machine
@@ -87,7 +95,18 @@ export default function Cinema({ id }: { id: number }) {
           );
           atlas.colorSpace = T.SRGBColorSpace;
           atlas.flipY = false;
-          const asset = await forge(labels[id], id - 8, atlas);
+          report({ stage: "Downloading model" });
+          const asset = await forge(labels[id], id - 8, atlas, (event) => {
+            if (closed) return;
+            const progress = event.total
+              ? Math.min(100, Math.floor((100 * event.loaded) / event.total))
+              : undefined;
+            report(
+              progress === 100
+                ? { stage: "Decoding geometry" }
+                : { stage: "Downloading model", progress },
+            );
+          });
           if (closed) {
             release(asset.scene);
             return;
@@ -95,7 +114,10 @@ export default function Cinema({ id }: { id: number }) {
           root.add(asset.scene);
           ticks.push(asset.tick);
           invalidate.current();
-          setActive(true);
+          ready = true;
+          time = 0;
+          report({ stage: "Lighting the hangar" });
+          fail(false);
         })
         .catch(() => {
           if (!closed) fail(true);
@@ -164,65 +186,60 @@ export default function Cinema({ id }: { id: number }) {
       dirty = true;
     });
     resize.observe(el);
-    let drag = false,
-      start = 0,
-      x = 0,
-      y = 0,
-      time = 0,
+    let time = 0,
       last = performance.now(),
       frame = 0,
-      dirty = true;
-    el.onpointerdown = (e) => {
-      el.setPointerCapture(e.pointerId);
-      drag = true;
-      start = e.clientX;
-    };
-    el.onpointerup = el.onpointercancel = () => (drag = false);
-    el.onpointermove = (e) => {
-      if (drag) {
-        yaw.current += (e.clientX - start) * 0.009;
-        start = e.clientX;
-        dirty = true;
-      } else if (!stop.current) {
-        x = e.offsetX / el.clientWidth - 0.5;
-        y = e.offsetY / el.clientHeight - 0.5;
-      }
-    };
-    el.onpointerleave = () => {
-      x = y = 0;
-    };
+      dirty = true,
+      revealed = !mech;
+    const controls = orbit(
+      el,
+      camera,
+      root,
+      mech,
+      () => stop.current,
+      setDetail,
+    );
     invalidate.current = () => {
       dirty = true;
     };
-    reset.current = () => {
-      zoom.current = mech;
-      setDetail(mech);
-      yaw.current = x = y = 0;
-      dirty = true;
+    preset.current = controls.preset;
+    reset.current = controls.reset;
+    const lost = () => {
+      fail(true);
+      setActive(false);
     };
-
-    const lost = () => setActive(false);
+    const restored = () => {
+      dirty = true;
+      revealed = false;
+      fail(false);
+    };
+    el.addEventListener("webglcontextrestored", restored);
     el.addEventListener("webglcontextlost", lost);
     function draw(now: number) {
       frame = requestAnimationFrame(draw);
-      if (stop.current && !dirty) return;
-      dirty = false;
-      if (!stop.current)
-        time += T.MathUtils.clamp((now - last) * 0.001, 0, 0.05);
+      const dt = T.MathUtils.clamp((now - last) * 0.001, 0, 0.05);
       last = now;
+      if (!ready) return;
+      const view = controls.step(dt);
+      if (stop.current && !dirty && !view.changed) return;
+      dirty = false;
+      if (!stop.current) time += dt;
       const intro = reduced.matches || stop.current ? 0 : Math.exp(-time * 2);
       const distance =
         (home
           ? Math.max(7.4, 15 / camera.aspect)
           : machine
-            ? zoom.current
-              ? Math.max(
+            ? T.MathUtils.lerp(
+                Math.max(10.35, 10 / camera.aspect),
+                Math.max(
                   id === 13 || id === 9 ? 6.28 : 5.68,
                   5.96 / camera.aspect,
-                )
-              : Math.max(10.35, 10 / camera.aspect)
+                ),
+                view.detail,
+              )
             : Math.max(10.9, 11.4 / camera.aspect)) *
-        (1 + intro * 0.27);
+        (1 + intro * 0.27) *
+        view.scale;
       const a =
         (mech
           ? [-0.49, 0.41, -0.36, 0.38, -0.34, 0.38][id - 8]
@@ -231,40 +248,37 @@ export default function Cinema({ id }: { id: number }) {
             : home
               ? 0.43
               : 0.28) +
-        yaw.current +
-        x * 0.47 +
-        Math.sin(time * 0.38) * 0.075 +
+        view.turn +
         intro * 0.56;
       const elevation =
         (machine
           ? id === 14
             ? 0.08
-            : zoom.current
-              ? id === 11
-                ? -0.108
-                : -0.187
-              : 0.01
+            : T.MathUtils.lerp(0.01, id === 11 ? -0.108 : -0.187, view.detail)
           : id === 1
             ? 0.9
             : id === 5 || id === 4
               ? 0.57
               : home
                 ? 0.36
-                : 0.25) -
-        y * 0.3;
+                : 0.25) + view.tilt;
       camera.position.setFromSphericalCoords(
         distance,
         Math.PI / 2 - elevation,
         a,
       );
-      if (zoom.current) camera.position.y += 0.94;
-      camera.lookAt(
-        machine ? intro * 0.48 : 0,
-        zoom.current ? 0.94 : home ? 0.08 : 0,
-        0,
-      );
+      const center = view.focus.clone();
+      center.y += home ? 0.08 : 0.94 * view.detail;
+      camera.position.add(center);
+      center.x += machine ? intro * 0.48 : 0;
+      camera.lookAt(center);
       ticks.forEach((f) => f(time));
       renderer.render(scene, camera);
+      if (!revealed) {
+        revealed = true;
+        clearTimeout(timeout);
+        setActive(true);
+      }
     }
     draw(last);
     if (!mech) setActive(true);
@@ -273,14 +287,11 @@ export default function Cinema({ id }: { id: number }) {
       cancelAnimationFrame(frame);
       resize.disconnect();
 
-      el.onpointermove =
-        el.onpointerdown =
-        el.onpointerup =
-        el.onpointercancel =
-        el.onpointerleave =
-          null;
+      controls.dispose();
+      clearTimeout(timeout);
       release(root);
       el.removeEventListener("webglcontextlost", lost);
+      el.removeEventListener("webglcontextrestored", restored);
       atlas?.dispose();
       env?.dispose();
       key.shadow.dispose();
@@ -292,6 +303,7 @@ export default function Cinema({ id }: { id: number }) {
       className="cinema"
       style={{ "--accent": accent } as React.CSSProperties}
     >
+      {mech && !active && !failed && <BayLoader name={labels[id]} {...load} />}
       <canvas
         ref={canvas}
         aria-label={labels[id]}
@@ -301,21 +313,15 @@ export default function Cinema({ id }: { id: number }) {
       />
       <div className="tools">
         <small>{labels[id]}</small>
-        {mech && !active && (
-          <span role="status">
-            {failed ? "Still preview" : "Loading model…"}
-          </span>
-        )}
+        {mech && !active && failed && <span role="status">Still preview</span>}
         {active && (
           <>
-            <span>Drag to rotate</span>
+            <span className="cameraHint">Drag · Scroll · Double-click</span>
             {machine && id !== 14 && (
               <button
                 aria-label={detail ? "Full body" : "Inspect armor"}
                 onClick={() => {
-                  zoom.current = !detail;
-                  setDetail(!detail);
-                  invalidate.current();
+                  preset.current(!detail);
                 }}
               >
                 {detail ? <ZoomOut size={16} /> : <ZoomIn size={16} />}
