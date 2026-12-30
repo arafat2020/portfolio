@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Arafat Mannan | Full-stack developer",
+  title: "Arafat Mannan | Titan Protocol",
   description:
     "Explore my databases, developer tools, and interactive applications.",
 };
